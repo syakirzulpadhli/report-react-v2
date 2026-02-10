@@ -1,0 +1,1 @@
+import{j as a}from"./index-DUniyF1I.js";function n({label:s,tone:e="neutral"}){const t=e==="success"?"bg-emerald-100 text-emerald-700":e==="warning"?"bg-amber-100 text-amber-700":"bg-slate-100 text-slate-600";return a.jsx("span",{className:`rounded-full px-3 py-1 text-xs font-semibold ${t}`,children:s})}export{n as B};

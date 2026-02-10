@@ -1,0 +1,124 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --paper: #f6f1e8;
+  --paper-strong: #efe7d9;
+  --ink: #1e242b;
+  --muted: #6b6157;
+  --accent: #d26b2b;
+  --accent-2: #1f6f61;
+  --line: #e1d6c4;
+  --soft: rgba(255, 255, 255, 0.65);
+}
+
+body {
+  margin: 0;
+  font-family: 'Space Grotesk', system-ui, sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at 15% 20%, rgba(210, 107, 43, 0.08), transparent 45%),
+    radial-gradient(circle at 90% 10%, rgba(31, 111, 97, 0.08), transparent 45%),
+    linear-gradient(120deg, #f8f4ed 0%, #f3ecdf 50%, #f7f1e5 100%);
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@layer base {
+  button,
+  [role='button'],
+  a,
+  summary {
+    @apply cursor-pointer;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  select {
+    @apply cursor-pointer;
+  }
+
+  button,
+  [role='button'],
+  a,
+  summary {
+    @apply transition duration-150 ease-out;
+  }
+
+  button:focus-visible,
+  [role='button']:focus-visible,
+  a:focus-visible,
+  summary:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    @apply outline-none ring-2 ring-[color:var(--accent)] ring-offset-2 ring-offset-[color:var(--paper)];
+  }
+
+  button:hover:not(:disabled),
+  [role='button']:hover:not([aria-disabled='true']),
+  a:hover,
+  summary:hover {
+    @apply brightness-[0.97];
+  }
+
+  button:active:not(:disabled),
+  [role='button']:active:not([aria-disabled='true']),
+  a:active,
+  summary:active {
+    @apply translate-y-[1px];
+  }
+
+  button:disabled,
+  [role='button'][aria-disabled='true'],
+  a[aria-disabled='true'] {
+    @apply cursor-not-allowed opacity-60;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-[color:var(--line)] bg-white/70 shadow-soft backdrop-blur;
+  }
+
+  .card-dark {
+    @apply rounded-2xl border border-black/10 bg-white/90 shadow-soft;
+  }
+
+  .section-title {
+    @apply text-sm uppercase tracking-[0.2em] text-[color:var(--muted)];
+  }
+
+  .primary-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-full bg-[color:var(--ink)] px-5 py-2 text-sm font-semibold text-white transition hover:bg-black active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .ghost-button {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-[color:var(--line)] px-4 py-2 text-sm font-semibold text-[color:var(--ink)] transition hover:border-[color:var(--ink)] hover:bg-[color:var(--paper)] active:translate-y-[1px] disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  .accent-chip {
+    @apply rounded-full px-3 py-1 text-xs font-semibold text-[color:var(--accent)];
+    background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .accent-soft {
+    background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  .spinner {
+    @apply inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent;
+  }
+
+  .spinner-sm {
+    @apply h-3 w-3 border-2;
+  }
+}
