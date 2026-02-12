@@ -8,6 +8,7 @@ import {
   LineChart,
   Line,
   ComposedChart,
+  Rectangle,
   XAxis,
   YAxis,
   Tooltip,
@@ -607,16 +608,70 @@ export default function ReportEditor() {
     })
   }, [reportRows, columns])
 
+  const getNumericValue = (row: Record<string, string | number>, key: string) => {
+    const raw = row[key]
+    const num = typeof raw === 'number' ? raw : Number(raw)
+    return Number.isFinite(num) ? num : 0
+  }
+
+  const makeCompactBarShape = (seriesOrder: string[]) => {
+    if (seriesOrder.length === 0) {
+      return undefined
+    }
+    return (props: {
+      x?: number
+      y?: number
+      width?: number
+      height?: number
+      fill?: string
+      payload?: Record<string, string | number>
+      dataKey?: string | number
+      radius?: number | [number, number, number, number]
+    }) => {
+      const { x, y, width, height, fill, payload, dataKey, radius } = props
+      if (!payload || dataKey === undefined || dataKey === null) return null
+      const key = String(dataKey)
+      const value = getNumericValue(payload, key)
+      if (value === 0) return null
+      const seriesIndex = seriesOrder.indexOf(key)
+      if (seriesIndex < 0) return null
+      const rowVisible = seriesOrder.filter((seriesKey) => getNumericValue(payload, seriesKey) !== 0)
+      if (rowVisible.length === 0) return null
+      const visibleIndex = rowVisible.indexOf(key)
+      if (visibleIndex < 0) return null
+      const baseWidth = typeof width === 'number' ? width : 0
+      const baseX = typeof x === 'number' ? x : 0
+      const baseY = typeof y === 'number' ? y : 0
+      const baseHeight = typeof height === 'number' ? height : 0
+      if (baseWidth === 0 || baseHeight === 0) return null
+      const seriesCount = seriesOrder.length
+      const barBandSize = baseWidth * seriesCount
+      const compactWidth = barBandSize / rowVisible.length
+      const compactX = baseX - seriesIndex * baseWidth + visibleIndex * compactWidth
+      return (
+        <Rectangle
+          x={compactX}
+          y={baseY}
+          width={compactWidth}
+          height={baseHeight}
+          fill={fill}
+          radius={radius}
+        />
+      )
+    }
+  }
+
   const visibleYKeys = useMemo(() => {
     if (chartData.length === 0) return []
     return chartConfig.yKeys.filter((key) =>
       chartData.some((row) => {
-        const value = row[key]
-        const num = typeof value === 'number' ? value : Number(value)
-        return Number.isFinite(num) && num !== 0
+        const num = getNumericValue(row, key)
+        return num !== 0
       }),
     )
   }, [chartConfig.yKeys, chartData])
+
+  const compactBarShape = useMemo(() => makeCompactBarShape(visibleYKeys), [visibleYKeys])
 
   const mixedKeys = useMemo(() => {
     const resolveSeries = (key: string) =>
@@ -626,6 +681,11 @@ export default function ReportEditor() {
     const lineKeys = visibleYKeys.filter((key) => resolveSeries(key) === 'line')
     return { barKeys, lineKeys }
   }, [chartConfig.seriesTypes, percentById, visibleYKeys])
+
+  const compactMixedBarShape = useMemo(
+    () => makeCompactBarShape(mixedKeys.barKeys),
+    [mixedKeys.barKeys],
+  )
 
   const canRender =
     chartConfig.xKey && visibleYKeys.length > 0 && chartData.length > 0
@@ -920,7 +980,7 @@ export default function ReportEditor() {
                     data={chartData}
                     margin={{ top: 24, right: 20, bottom: 24, left: 12 }}
                     barCategoryGap="28%"
-                    barGap={6}
+                    barGap={0}
                   >
                     <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                     <XAxis
@@ -938,6 +998,7 @@ export default function ReportEditor() {
                         name={columnLabelById.get(key) ?? key}
                         fill={index % 2 === 0 ? '#d26b2b' : '#1f6f61'}
                         radius={[6, 6, 0, 0]}
+                        shape={compactBarShape}
                       />
                     ))}
                   </BarChart>
@@ -972,7 +1033,7 @@ export default function ReportEditor() {
                     data={chartData}
                     margin={{ top: 24, right: 20, bottom: 24, left: 12 }}
                     barCategoryGap="28%"
-                    barGap={6}
+                    barGap={0}
                   >
                     <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
                     <XAxis
@@ -990,6 +1051,7 @@ export default function ReportEditor() {
                         name={columnLabelById.get(key) ?? key}
                         fill={index % 2 === 0 ? '#d26b2b' : '#1f6f61'}
                         radius={[6, 6, 0, 0]}
+                        shape={compactMixedBarShape}
                       />
                     ))}
                     {mixedKeys.lineKeys.map((key, index) => (
