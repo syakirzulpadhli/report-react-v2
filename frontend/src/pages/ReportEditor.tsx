@@ -607,17 +607,28 @@ export default function ReportEditor() {
     })
   }, [reportRows, columns])
 
+  const visibleYKeys = useMemo(() => {
+    if (chartData.length === 0) return []
+    return chartConfig.yKeys.filter((key) =>
+      chartData.some((row) => {
+        const value = row[key]
+        const num = typeof value === 'number' ? value : Number(value)
+        return Number.isFinite(num) && num !== 0
+      }),
+    )
+  }, [chartConfig.yKeys, chartData])
+
   const mixedKeys = useMemo(() => {
     const resolveSeries = (key: string) =>
       chartConfig.seriesTypes?.[key] ??
       (percentById.get(key) ? 'line' : 'bar')
-    const barKeys = chartConfig.yKeys.filter((key) => resolveSeries(key) === 'bar')
-    const lineKeys = chartConfig.yKeys.filter((key) => resolveSeries(key) === 'line')
+    const barKeys = visibleYKeys.filter((key) => resolveSeries(key) === 'bar')
+    const lineKeys = visibleYKeys.filter((key) => resolveSeries(key) === 'line')
     return { barKeys, lineKeys }
-  }, [chartConfig.yKeys, chartConfig.seriesTypes, percentById])
+  }, [chartConfig.seriesTypes, percentById, visibleYKeys])
 
   const canRender =
-    chartConfig.xKey && chartConfig.yKeys.length > 0 && chartData.length > 0
+    chartConfig.xKey && visibleYKeys.length > 0 && chartData.length > 0
 
   const tooltipFormatter = useMemo<TooltipProps<string | number, string>['formatter']>(() => {
     return (value, name, props) => {
@@ -920,7 +931,7 @@ export default function ReportEditor() {
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip formatter={tooltipFormatter} />
                     <Legend />
-                    {chartConfig.yKeys.map((key, index) => (
+                    {visibleYKeys.map((key, index) => (
                       <Bar
                         key={key}
                         dataKey={key}
@@ -944,7 +955,7 @@ export default function ReportEditor() {
                     <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip formatter={tooltipFormatter} />
                     <Legend />
-                    {chartConfig.yKeys.map((key, index) => (
+                    {visibleYKeys.map((key, index) => (
                       <Line
                         key={key}
                         type="monotone"
