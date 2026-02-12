@@ -608,11 +608,23 @@ export default function ReportEditor() {
     })
   }, [reportRows, columns])
 
+  const barLayoutRef = useRef(
+    new Map<
+      number,
+      {
+        positions: Map<string, number>
+        step?: number
+      }
+    >(),
+  )
+
   const getNumericValue = (row: Record<string, string | number>, key: string) => {
     const raw = row[key]
     const num = typeof raw === 'number' ? raw : Number(raw)
     return Number.isFinite(num) ? num : 0
   }
+
+  const isZeroish = (value: number) => Math.abs(value) < 1e-9
 
   const makeCompactBarShape = (seriesOrder: string[]) => {
     if (seriesOrder.length === 0) {
@@ -626,16 +638,19 @@ export default function ReportEditor() {
       fill?: string
       payload?: Record<string, string | number>
       dataKey?: string | number
+      index?: number
       radius?: number | [number, number, number, number]
     }) => {
-      const { x, y, width, height, fill, payload, dataKey, radius } = props
+      const { x, y, width, height, fill, payload, dataKey, radius, index } = props
       if (!payload || dataKey === undefined || dataKey === null) return null
       const key = String(dataKey)
       const value = getNumericValue(payload, key)
-      if (value === 0) return null
+      if (isZeroish(value)) return null
       const seriesIndex = seriesOrder.indexOf(key)
       if (seriesIndex < 0) return null
-      const rowVisible = seriesOrder.filter((seriesKey) => getNumericValue(payload, seriesKey) !== 0)
+      const rowVisible = seriesOrder.filter(
+        (seriesKey) => !isZeroish(getNumericValue(payload, seriesKey)),
+      )
       if (rowVisible.length === 0) return null
       const visibleIndex = rowVisible.indexOf(key)
       if (visibleIndex < 0) return null
@@ -644,10 +659,35 @@ export default function ReportEditor() {
       const baseY = typeof y === 'number' ? y : 0
       const baseHeight = typeof height === 'number' ? height : 0
       if (baseWidth === 0 || baseHeight === 0) return null
+      if (typeof index === 'number') {
+        const rowLayout =
+          barLayoutRef.current.get(index) ?? { positions: new Map<string, number>() }
+        rowLayout.positions.set(key, baseX)
+        if (!rowLayout.step && rowLayout.positions.size >= 2) {
+          const entries = Array.from(rowLayout.positions.entries())
+          for (let i = 0; i < entries.length; i += 1) {
+            for (let j = i + 1; j < entries.length; j += 1) {
+              const [keyA, xA] = entries[i]
+              const [keyB, xB] = entries[j]
+              const idxA = seriesOrder.indexOf(keyA)
+              const idxB = seriesOrder.indexOf(keyB)
+              if (idxA >= 0 && idxB >= 0 && idxA !== idxB) {
+                rowLayout.step = Math.abs(xA - xB) / Math.abs(idxA - idxB)
+                break
+              }
+            }
+            if (rowLayout.step) break
+          }
+        }
+        barLayoutRef.current.set(index, rowLayout)
+      }
+      const rowLayout = typeof index === 'number' ? barLayoutRef.current.get(index) : undefined
+      const step = rowLayout?.step ?? baseWidth
       const seriesCount = seriesOrder.length
-      const barBandSize = baseWidth * seriesCount
-      const compactWidth = barBandSize / rowVisible.length
-      const compactX = baseX - seriesIndex * baseWidth + visibleIndex * compactWidth
+      const groupStart = baseX - seriesIndex * step
+      const groupWidth = step * (seriesCount - 1) + baseWidth
+      const compactWidth = groupWidth / rowVisible.length
+      const compactX = groupStart + visibleIndex * compactWidth
       return (
         <Rectangle
           x={compactX}
@@ -666,10 +706,21 @@ export default function ReportEditor() {
     return chartConfig.yKeys.filter((key) =>
       chartData.some((row) => {
         const num = getNumericValue(row, key)
-        return num !== 0
+        return !isZeroish(num)
       }),
     )
   }, [chartConfig.yKeys, chartData])
+
+  const displayedChartData = useMemo(() => {
+    if (chartData.length === 0 || visibleYKeys.length === 0) return []
+    return chartData.filter((row) =>
+      visibleYKeys.some((key) => !isZeroish(getNumericValue(row, key))),
+    )
+  }, [chartData, visibleYKeys])
+
+  useEffect(() => {
+    barLayoutRef.current.clear()
+  }, [displayedChartData.length, visibleYKeys, chartConfig.type])
 
   const compactBarShape = useMemo(() => makeCompactBarShape(visibleYKeys), [visibleYKeys])
 
@@ -688,7 +739,7 @@ export default function ReportEditor() {
   )
 
   const canRender =
-    chartConfig.xKey && visibleYKeys.length > 0 && chartData.length > 0
+    chartConfig.xKey && visibleYKeys.length > 0 && displayedChartData.length > 0
 
   const tooltipFormatter = useMemo<TooltipProps<string | number, string>['formatter']>(() => {
     return (value, name, props) => {
@@ -977,7 +1028,7 @@ export default function ReportEditor() {
               <ResponsiveContainer width="100%" height="100%">
                 {chartConfig.type === 'bar' ? (
                   <BarChart
-                    data={chartData}
+                    data={displayedChartData}
                     margin={{ top: 24, right: 20, bottom: 24, left: 12 }}
                     barCategoryGap="28%"
                     barGap={0}
@@ -1004,7 +1055,7 @@ export default function ReportEditor() {
                   </BarChart>
                 ) : chartConfig.type === 'line' ? (
                   <LineChart
-                    data={chartData}
+                    data={displayedChartData}
                     margin={{ top: 24, right: 20, bottom: 24, left: 12 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
@@ -1030,7 +1081,7 @@ export default function ReportEditor() {
                   </LineChart>
                 ) : (
                   <ComposedChart
-                    data={chartData}
+                    data={displayedChartData}
                     margin={{ top: 24, right: 20, bottom: 24, left: 12 }}
                     barCategoryGap="28%"
                     barGap={0}
