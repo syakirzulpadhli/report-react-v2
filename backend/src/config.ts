@@ -9,14 +9,23 @@ export const isProd = appEnv === 'production'
 const pick = (...values: Array<string | undefined>) =>
   values.find((value) => value !== undefined && value.trim() !== '')
 
+const pickAllowEmpty = (...values: Array<string | undefined>) =>
+  values.find((value) => value !== undefined)
+
 const pickByEnv = (devKey?: string, prodKey?: string) =>
   pick(isProd ? prodKey : devKey, devKey, prodKey)
+
+const pickByEnvAllowEmpty = (devKey?: string, prodKey?: string) =>
+  pickAllowEmpty(isProd ? prodKey : devKey, devKey, prodKey)
 
 export const dbConfig = {
   host: pick(process.env.DB_HOST, pickByEnv(process.env.DB_HOST_DEV, process.env.DB_HOST_PROD)) ?? 'localhost',
   user: pick(process.env.DB_USER, pickByEnv(process.env.DB_USER_DEV, process.env.DB_USER_PROD)) ?? 'root',
   password:
-    pick(process.env.DB_PASSWORD, pickByEnv(process.env.DB_PASSWORD_DEV, process.env.DB_PASSWORD_PROD)) ?? '',
+    pickAllowEmpty(
+      process.env.DB_PASSWORD,
+      pickByEnvAllowEmpty(process.env.DB_PASSWORD_DEV, process.env.DB_PASSWORD_PROD),
+    ) ?? '',
   database:
     pick(process.env.DB_NAME, pickByEnv(process.env.DB_NAME_DEV, process.env.DB_NAME_PROD)) ?? 'reporting_db',
   port: Number(

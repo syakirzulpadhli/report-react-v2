@@ -55,6 +55,7 @@ import {
  isPercentColumn,
  nowIso,
  normalizeDefinition,
+ sanitizePercentReferences,
 } from "../utils";
 import TableHeader from "../components/TableHeader";
 
@@ -189,43 +190,44 @@ const findColumnContainerId = (
 };
 
 const sanitizeCalculations = (definition: ReportDefinition) => {
- const sanitizeColumn = (column: ColumnDef, containerId: string) => {
-  if (!column.calculation) return column;
-  const candidates = getContainerColumns(definition, containerId)
-   .filter(
-    (item) =>
-     item.type === "number" &&
-     item.id !== column.id &&
-     !item.calculation &&
-     !isPercentColumn(item),
-   )
-   .map((item) => item.id);
-  const nextSources = column.calculation.sourceColumnIds.filter((id) =>
-   candidates.includes(id),
-  );
-  if (nextSources.length === 0) {
-   return { ...column, calculation: undefined };
-  }
-  if (nextSources.length === column.calculation.sourceColumnIds.length) {
-   return column;
-  }
-  return {
-   ...column,
-   calculation: { ...column.calculation, sourceColumnIds: nextSources },
+  const sanitizeColumn = (column: ColumnDef, containerId: string) => {
+   if (!column.calculation) return column;
+   const candidates = getContainerColumns(definition, containerId)
+    .filter(
+     (item) =>
+      item.type === "number" &&
+      item.id !== column.id &&
+      !item.calculation &&
+      !isPercentColumn(item),
+    )
+    .map((item) => item.id);
+   const nextSources = column.calculation.sourceColumnIds.filter((id) =>
+    candidates.includes(id),
+   );
+   if (nextSources.length === 0) {
+    return { ...column, calculation: undefined };
+   }
+   if (nextSources.length === column.calculation.sourceColumnIds.length) {
+    return column;
+   }
+   return {
+    ...column,
+    calculation: { ...column.calculation, sourceColumnIds: nextSources },
+   };
   };
- };
- return {
-  ...definition,
-  standaloneColumns: definition.standaloneColumns.map((column) =>
-   sanitizeColumn(column, STANDALONE_CONTAINER_ID),
-  ),
-  groups: definition.groups.map((group) => ({
-   ...group,
-   columns: group.columns.map((column) =>
-    sanitizeColumn(column, group.id),
+  const sanitized: ReportDefinition = {
+   ...definition,
+   standaloneColumns: definition.standaloneColumns.map((column) =>
+    sanitizeColumn(column, STANDALONE_CONTAINER_ID),
    ),
-  })),
- };
+   groups: definition.groups.map((group) => ({
+    ...group,
+    columns: group.columns.map((column) =>
+     sanitizeColumn(column, group.id),
+    ),
+   })),
+  };
+  return sanitizePercentReferences(sanitized);
 };
 
 type DragData =

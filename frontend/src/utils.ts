@@ -12,6 +12,42 @@ export const nowIso = () => new Date().toISOString()
 export const isPercentColumn = (column: ColumnDef) =>
   column.displayAsPercent === true || column.type === 'percent'
 
+const getPercentCandidates = (columns: ColumnDef[]) =>
+  columns.filter(
+    (column) =>
+      column.type === 'number' && !column.calculation && !isPercentColumn(column),
+  )
+
+export const sanitizePercentReferences = (
+  definition: ReportDefinition,
+): ReportDefinition => {
+  const sanitizeColumns = (columns: ColumnDef[]) => {
+    const candidates = getPercentCandidates(columns)
+    return columns.map((column) => {
+      if (!isPercentColumn(column)) return column
+      if (candidates.length === 0) {
+        return column.percentOf ? { ...column, percentOf: undefined } : column
+      }
+      if (column.percentOf && candidates.some((item) => item.id === column.percentOf)) {
+        return column
+      }
+      if (candidates.length === 1) {
+        return { ...column, percentOf: candidates[0].id }
+      }
+      return column.percentOf ? { ...column, percentOf: undefined } : column
+    })
+  }
+
+  return {
+    ...definition,
+    standaloneColumns: sanitizeColumns(definition.standaloneColumns),
+    groups: definition.groups.map((group) => ({
+      ...group,
+      columns: sanitizeColumns(group.columns),
+    })),
+  }
+}
+
 export const formatPeriod = (period: Period) => {
   if (period.kind === 'yearly') {
     return `${period.year}`
@@ -43,7 +79,7 @@ export const normalizeDefinition = (
     return next
   }
   if ('standaloneColumns' in definition) {
-    return {
+    const normalized = {
       groups: definition.groups.map((group) => ({
         ...group,
         columns: (group.columns ?? []).map((column) => normalizeColumn(column, group.id)),
@@ -52,6 +88,7 @@ export const normalizeDefinition = (
         normalizeColumn(column, undefined),
       ),
     }
+    return sanitizePercentReferences(normalized)
   }
   const groups: HeaderGroup[] = definition.groups.map((group) => ({
     ...group,
@@ -67,7 +104,7 @@ export const normalizeDefinition = (
       standaloneColumns.push(normalizeColumn(column, undefined))
     }
   })
-  return { groups, standaloneColumns }
+  return sanitizePercentReferences({ groups, standaloneColumns })
 }
 
 export const getFlattenedColumns = (

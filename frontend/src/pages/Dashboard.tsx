@@ -36,7 +36,7 @@ const formatDate = (value?: string) => {
 export default function Dashboard() {
   const { data: reportTypes = [] } = useReportTypesQuery()
   const { data: reports = [] } = useReportsQuery()
-  const [chartIndex, setChartIndex] = useState(0)
+  const [selectedTypeId, setSelectedTypeId] = useState('')
   const [selectedYear, setSelectedYear] = useState<number | undefined>(undefined)
   const chartContainerRef = useRef<HTMLDivElement | null>(null)
   const [exportingChart, setExportingChart] = useState(false)
@@ -88,7 +88,19 @@ export default function Dashboard() {
       ),
     [reportTypes],
   )
-  const selectedType = chartTypes.length > 0 ? chartTypes[chartIndex % chartTypes.length] : undefined
+
+  useEffect(() => {
+    if (chartTypes.length === 0) {
+      setSelectedTypeId('')
+      return
+    }
+    setSelectedTypeId((current) =>
+      chartTypes.some((type) => type.id === current) ? current : chartTypes[0].id,
+    )
+  }, [chartTypes])
+
+  const selectedType =
+    chartTypes.find((type) => type.id === selectedTypeId) ?? chartTypes[0]
   const selectedDefinition = useMemo(
     () => (selectedType ? normalizeDefinition(selectedType.definition) : undefined),
     [selectedType],
@@ -126,14 +138,6 @@ export default function Dashboard() {
         : availableYears[availableYears.length - 1],
     )
   }, [availableYears, timeView.supportsYearFilter])
-
-  useEffect(() => {
-    if (chartTypes.length === 0) return
-    const id = window.setInterval(() => {
-      setChartIndex((prev) => (prev + 1) % chartTypes.length)
-    }, 4500)
-    return () => window.clearInterval(id)
-  }, [chartTypes.length])
 
   const columnLabelById = useMemo(
     () => (selectedDefinition ? buildColumnLabelMap(selectedDefinition) : new Map()),
@@ -287,6 +291,19 @@ export default function Dashboard() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={selectedType?.id ?? ''}
+              onChange={(event) => setSelectedTypeId(event.target.value)}
+              className="rounded-full border border-[color:var(--line)] bg-white px-3 py-1.5 text-xs font-semibold"
+              disabled={chartTypes.length === 0}
+            >
+              {chartTypes.length === 0 && <option value="">No chartable modules</option>}
+              {chartTypes.map((type) => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
             {timeView.supportsYearFilter && (
               <select
                 value={selectedYear ?? ''}

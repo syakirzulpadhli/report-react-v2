@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff } from "lucide-react";
 import { useAuthStore, getRankOptions } from "../authStore";
 
 type AuthPageProps = {
@@ -20,12 +21,15 @@ export default function AuthPage({
  const [email, setEmail] = useState("");
  const [milId, setMilId] = useState("");
  const [password, setPassword] = useState("");
+ const [confirmPassword, setConfirmPassword] = useState("");
  const [name, setName] = useState("");
  const [rank, setRank] = useState(getRankOptions()[0] ?? "");
  const [phone, setPhone] = useState("");
  const [idNumber, setIdNumber] = useState("");
  const [notice, setNotice] = useState<string | null>(null);
  const [submitting, setSubmitting] = useState(false);
+ const [showPassword, setShowPassword] = useState(false);
+ const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
  useEffect(() => {
   if (currentUser) {
@@ -54,6 +58,10 @@ export default function AuthPage({
  const handleRegister = async (event: React.FormEvent) => {
   event.preventDefault();
   if (submitting) return;
+  if (password !== confirmPassword) {
+   setNotice("Passwords do not match.");
+   return;
+  }
   setSubmitting(true);
   const result = await register({
    name: name.trim(),
@@ -201,15 +209,53 @@ export default function AuthPage({
       <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--muted)]">
        Password
       </label>
-      <input
-       type="password"
-       value={password}
-       onChange={(event) => setPassword(event.target.value)}
-       required
-       className="mt-2 w-full rounded-xl border border-[color:var(--line)] bg-white px-3 py-2 text-sm"
-       placeholder="********"
-      />
+      <div className="relative mt-2">
+       <input
+        type={showPassword ? "text" : "password"}
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        required
+        className="w-full rounded-xl border border-[color:var(--line)] bg-white px-3 py-2 pr-12 text-sm"
+        placeholder="********"
+       />
+       <button
+        type="button"
+        onClick={() => setShowPassword((value) => !value)}
+        className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] transition hover:text-[color:var(--ink)]"
+        aria-label={showPassword ? "Hide password" : "Show password"}
+        aria-pressed={showPassword}
+       >
+        {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+       </button>
+      </div>
      </div>
+
+     {mode === "register" && (
+      <div>
+       <label className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--muted)]">
+        Confirm password
+       </label>
+       <div className="relative mt-2">
+        <input
+         type={showConfirmPassword ? "text" : "password"}
+         value={confirmPassword}
+         onChange={(event) => setConfirmPassword(event.target.value)}
+         required
+         className="w-full rounded-xl border border-[color:var(--line)] bg-white px-3 py-2 pr-12 text-sm"
+         placeholder="********"
+        />
+        <button
+         type="button"
+         onClick={() => setShowConfirmPassword((value) => !value)}
+         className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--muted)] transition hover:text-[color:var(--ink)]"
+         aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+         aria-pressed={showConfirmPassword}
+        >
+         {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+        </button>
+       </div>
+      </div>
+     )}
 
      {notice && (
       <div className="text-sm text-[color:var(--accent)]">{notice}</div>

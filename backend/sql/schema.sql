@@ -68,5 +68,5 @@ CREATE TABLE IF NOT EXISTS reports (
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT
 );
 
-CREATE INDEX idx_reports_report_type ON reports (report_type_id);
-CREATE INDEX idx_reports_created_by ON reports (created_by);
+CREATE INDEX IF NOT EXISTS idx_reports_report_type ON reports (report_type_id);
+CREATE INDEX IF NOT EXISTS idx_reports_created_by ON reports (created_by);

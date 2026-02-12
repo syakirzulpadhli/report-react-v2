@@ -2,11 +2,10 @@ import bcrypt from "bcryptjs";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import path from "path";
-import dotenv from "dotenv";
 import mysql from "mysql2/promise";
 import { fileURLToPath } from "url";
 import pool from "./db.js";
-dotenv.config();
+import { dbConfig } from "./config.js";
 const RANKS = [
     { short: "JEN", full: "Jeneral", description: "General" },
     {
@@ -75,6 +74,48 @@ const SALUTATIONS = [
     { short: "Encik", full: "Encik", description: "Mr." },
     { short: "Cik", full: "Cik", description: "Ms." },
 ];
+const monthMap = {
+    jan: 1,
+    feb: 2,
+    mar: 3,
+    apr: 4,
+    may: 5,
+    jun: 6,
+    jul: 7,
+    aug: 8,
+    sep: 9,
+    oct: 10,
+    nov: 11,
+    dec: 12,
+};
+const pad2 = (value) => String(value).padStart(2, "0");
+const normalizeBirthDate = (value) => {
+    if (!value)
+        return null;
+    const trimmed = value.trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed))
+        return trimmed;
+    const alphaMatch = trimmed.match(/^(\d{1,2})-([A-Za-z]{3,})-(\d{4})$/);
+    if (alphaMatch) {
+        const day = Number(alphaMatch[1]);
+        const monthKey = alphaMatch[2].slice(0, 3).toLowerCase();
+        const month = monthMap[monthKey];
+        const year = Number(alphaMatch[3]);
+        if (month && year) {
+            return `${year}-${pad2(month)}-${pad2(day)}`;
+        }
+    }
+    const numericMatch = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+    if (numericMatch) {
+        const day = Number(numericMatch[1]);
+        const month = Number(numericMatch[2]);
+        const year = Number(numericMatch[3]);
+        if (month >= 1 && month <= 12) {
+            return `${year}-${pad2(month)}-${pad2(day)}`;
+        }
+    }
+    return trimmed;
+};
 const detectSalutations = (name, rankRaw) => {
     const combined = `${name} ${rankRaw}`.toLowerCase();
     const found = new Set();
@@ -85,6 +126,9 @@ const detectSalutations = (name, rankRaw) => {
         if (combined.includes(salutation.full.toLowerCase())) {
             found.add(salutation.short);
         }
+    }
+    if (found.has("Hjh") && !found.has("Hj")) {
+        found.add("Hj");
     }
     return Array.from(found);
 };
@@ -268,14 +312,12 @@ const seedUsers = [
     },
 ];
 export const runSeed = async () => {
-    const dbName = process.env.DB_NAME ?? "reporting_db";
+    const dbName = dbConfig.database ?? "reporting_db";
     const schemaPath = path.resolve(process.cwd(), "sql", "schema.sql");
     const schemaSql = await fs.readFile(schemaPath, "utf-8");
+    const { database: _database, ...schemaConfig } = dbConfig;
     const schemaConnection = await mysql.createConnection({
-        host: process.env.DB_HOST ?? "localhost",
-        user: process.env.DB_USER ?? "root",
-        password: process.env.DB_PASSWORD ?? "",
-        port: Number(process.env.DB_PORT ?? 3306),
+        ...schemaConfig,
         multipleStatements: true,
     });
     await schemaConnection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
@@ -324,7 +366,7 @@ export const runSeed = async () => {
             user.role,
             user.phone,
             user.email,
-            user.birthDate,
+            normalizeBirthDate(user.birthDate),
             passwordHash,
         ]);
         for (const label of salutationLabels) {
@@ -338,12 +380,10 @@ export const runSeed = async () => {
     await pool.end();
 };
 const resetDatabase = async () => {
-    const dbName = process.env.DB_NAME ?? "reporting_db";
+    const dbName = dbConfig.database ?? "reporting_db";
+    const { database: _database, ...schemaConfig } = dbConfig;
     const connection = await mysql.createConnection({
-        host: process.env.DB_HOST ?? "localhost",
-        user: process.env.DB_USER ?? "root",
-        password: process.env.DB_PASSWORD ?? "",
-        port: Number(process.env.DB_PORT ?? 3306),
+        ...schemaConfig,
         multipleStatements: true,
     });
     await connection.query(`DROP DATABASE IF EXISTS \`${dbName}\``);
