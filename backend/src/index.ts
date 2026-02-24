@@ -4,7 +4,8 @@ import authRouter from './routes/auth.js'
 import metaRouter from './routes/meta.js'
 import reportTypesRouter from './routes/reportTypes.js'
 import reportsRouter from './routes/reports.js'
-import { corsOrigin } from './config.js'
+import pool from './db.js'
+import { appEnv, corsOrigin } from './config.js'
 
 const app = express()
 const port = Number(process.env.PORT ?? 4000)
@@ -17,8 +18,13 @@ app.use(
 )
 app.use(express.json())
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true })
+app.get('/api/health', async (_req, res) => {
+  try {
+    await pool.query('SELECT 1')
+    return res.json({ ok: true })
+  } catch (_error) {
+    return res.status(500).json({ ok: false, error: 'Database unavailable.' })
+  }
 })
 
 app.use('/api/auth', authRouter)
@@ -31,5 +37,5 @@ app.use((_req, res) => {
 })
 
 app.listen(port, () => {
-  console.log(`API running on http://localhost:${port}`)
+  console.log(`API running on http://localhost:${port} (${appEnv})`)
 })

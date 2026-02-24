@@ -2,8 +2,11 @@ import dotenv from 'dotenv'
 
 dotenv.config()
 
-const rawEnv = (process.env.APP_ENV ?? process.env.NODE_ENV ?? 'development').toLowerCase()
-export const appEnv = rawEnv === 'production' ? 'production' : 'development'
+const normalizeEnv = (value?: string) => value?.trim().toLowerCase()
+const envHints = [normalizeEnv(process.env.APP_ENV), normalizeEnv(process.env.NODE_ENV)].filter(
+  (value): value is string => Boolean(value),
+)
+export const appEnv = envHints.includes('production') ? 'production' : 'development'
 export const isProd = appEnv === 'production'
 
 const pick = (...values: Array<string | undefined>) =>

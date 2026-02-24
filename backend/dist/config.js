@@ -1,7 +1,8 @@
 import dotenv from 'dotenv';
 dotenv.config();
-const rawEnv = (process.env.APP_ENV ?? process.env.NODE_ENV ?? 'development').toLowerCase();
-export const appEnv = rawEnv === 'production' ? 'production' : 'development';
+const normalizeEnv = (value) => value?.trim().toLowerCase();
+const envHints = [normalizeEnv(process.env.APP_ENV), normalizeEnv(process.env.NODE_ENV)].filter((value) => Boolean(value));
+export const appEnv = envHints.includes('production') ? 'production' : 'development';
 export const isProd = appEnv === 'production';
 const pick = (...values) => values.find((value) => value !== undefined && value.trim() !== '');
 const pickAllowEmpty = (...values) => values.find((value) => value !== undefined);

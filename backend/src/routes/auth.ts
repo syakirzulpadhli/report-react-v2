@@ -53,6 +53,10 @@ const getUserSalutations = async (userId: string) => {
 
 const router = Router()
 
+const logAuthError = (scope: string, error: unknown) => {
+  console.error(`[auth:${scope}]`, error)
+}
+
 const userSelect =
   `SELECT u.id, u.id_number, u.name, r.short_label AS rank_short, r.full_label AS rank_full,` +
   ` u.email, u.phone, u.role, u.birth_date, u.password_hash` +
@@ -97,6 +101,7 @@ router.post('/login', async (req, res) => {
     const token = signAccessToken(user.id)
     return res.json({ ok: true, user: formatUser(user, salutations), token })
   } catch (error) {
+    logAuthError('login', error)
     return res.status(500).json({ ok: false, error: 'Failed to login.' })
   }
 })
@@ -187,6 +192,7 @@ router.post('/register', async (req, res) => {
       token,
     })
   } catch (error) {
+    logAuthError('register', error)
     return res.status(500).json({ ok: false, error: 'Failed to register.' })
   }
 })
@@ -205,6 +211,7 @@ router.get('/me', requireAuth, async (req, res) => {
     const salutations = await getUserSalutations(user.id)
     return res.json({ ok: true, user: formatUser(user, salutations) })
   } catch (error) {
+    logAuthError('me:get', error)
     return res.status(500).json({ ok: false, error: 'Failed to load session.' })
   }
 })
@@ -345,6 +352,7 @@ router.put('/me', requireAuth, async (req, res) => {
     const salutations = await getUserSalutations(user.id)
     return res.json({ ok: true, user: formatUser(user, salutations) })
   } catch (error) {
+    logAuthError('me:update', error)
     return res.status(500).json({ ok: false, error: 'Failed to update profile.' })
   }
 })

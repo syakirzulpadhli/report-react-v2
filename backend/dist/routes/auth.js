@@ -27,6 +27,9 @@ const getUserSalutations = async (userId) => {
     }));
 };
 const router = Router();
+const logAuthError = (scope, error) => {
+    console.error(`[auth:${scope}]`, error);
+};
 const userSelect = `SELECT u.id, u.id_number, u.name, r.short_label AS rank_short, r.full_label AS rank_full,` +
     ` u.email, u.phone, u.role, u.birth_date, u.password_hash` +
     ` FROM users u` +
@@ -63,6 +66,7 @@ router.post('/login', async (req, res) => {
         return res.json({ ok: true, user: formatUser(user, salutations), token });
     }
     catch (error) {
+        logAuthError('login', error);
         return res.status(500).json({ ok: false, error: 'Failed to login.' });
     }
 });
@@ -120,6 +124,7 @@ router.post('/register', async (req, res) => {
         });
     }
     catch (error) {
+        logAuthError('register', error);
         return res.status(500).json({ ok: false, error: 'Failed to register.' });
     }
 });
@@ -138,6 +143,7 @@ router.get('/me', requireAuth, async (req, res) => {
         return res.json({ ok: true, user: formatUser(user, salutations) });
     }
     catch (error) {
+        logAuthError('me:get', error);
         return res.status(500).json({ ok: false, error: 'Failed to load session.' });
     }
 });
@@ -249,6 +255,7 @@ router.put('/me', requireAuth, async (req, res) => {
         return res.json({ ok: true, user: formatUser(user, salutations) });
     }
     catch (error) {
+        logAuthError('me:update', error);
         return res.status(500).json({ ok: false, error: 'Failed to update profile.' });
     }
 });

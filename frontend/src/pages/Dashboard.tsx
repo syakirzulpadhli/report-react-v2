@@ -4,6 +4,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Rectangle,
   XAxis,
   YAxis,
   Tooltip,
@@ -32,6 +33,14 @@ const formatDate = (value?: string) => {
   if (Number.isNaN(date.getTime())) return '-'
   return date.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
 }
+
+const getNumericValue = (row: Record<string, string | number>, key: string) => {
+  const raw = row[key]
+  const num = typeof raw === 'number' ? raw : Number(raw)
+  return Number.isFinite(num) ? num : 0
+}
+
+const isZeroish = (value: number) => Math.abs(value) < 1e-9
 
 export default function Dashboard() {
   const { data: reportTypes = [] } = useReportTypesQuery()
@@ -258,6 +267,58 @@ export default function Dashboard() {
     }
   }, [percentById])
 
+  const stackedBarShape = useMemo<((props: unknown) => JSX.Element) | undefined>(() => {
+    if (renderedSeriesIds.length === 0) return undefined
+    const Shape = (shapeProps: unknown): JSX.Element => {
+      const { x, y, width, height, fill, payload, dataKey } = (shapeProps ?? {}) as {
+        x?: number
+        y?: number
+        width?: number
+        height?: number
+        fill?: string
+        payload?: Record<string, string | number>
+        dataKey?: string | number
+      }
+      const hiddenBar = (
+        <Rectangle x={0} y={0} width={0} height={0} fill="transparent" radius={[0, 0, 0, 0]} />
+      )
+      if (!payload || dataKey === undefined || dataKey === null) return hiddenBar
+      const key = String(dataKey)
+      const value = getNumericValue(payload, key)
+      if (isZeroish(value)) return hiddenBar
+      const sign = value < 0 ? -1 : 1
+      const visibleSignedKeys = renderedSeriesIds.filter((seriesKey) => {
+        const seriesValue = getNumericValue(payload, seriesKey)
+        if (isZeroish(seriesValue)) return false
+        return (seriesValue < 0 ? -1 : 1) === sign
+      })
+      if (visibleSignedKeys.length === 0) return hiddenBar
+      const isCap = visibleSignedKeys[visibleSignedKeys.length - 1] === key
+      const baseX = typeof x === 'number' ? x : 0
+      const baseY = typeof y === 'number' ? y : 0
+      const baseWidth = typeof width === 'number' ? width : 0
+      const baseHeight = typeof height === 'number' ? height : 0
+      if (baseWidth === 0 || baseHeight === 0) return hiddenBar
+      const radius: [number, number, number, number] = isCap
+        ? sign > 0
+          ? [6, 6, 0, 0]
+          : [0, 0, 6, 6]
+        : [0, 0, 0, 0]
+      return (
+        <Rectangle
+          x={baseX}
+          y={baseY}
+          width={baseWidth}
+          height={baseHeight}
+          fill={fill}
+          radius={radius}
+        />
+      )
+    }
+    Shape.displayName = 'DashboardStackedBarShape'
+    return Shape
+  }, [renderedSeriesIds])
+
   return (
     <div className="space-y-6">
       <section className="card px-8 py-6">
@@ -394,7 +455,7 @@ export default function Dashboard() {
                         name={columnLabelById.get(key) ?? key}
                         stackId="yearly"
                         fill={index % 2 === 0 ? '#d26b2b' : '#1f6f61'}
-                        radius={[6, 6, 0, 0]}
+                        shape={stackedBarShape}
                       />
                     ))}
                   </BarChart>
