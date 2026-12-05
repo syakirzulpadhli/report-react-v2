@@ -1,1 +1,0 @@
-import{j as e}from"./index-DUniyF1I.js";function c({title:t,description:s,action:r}){return e.jsxs("div",{className:"card flex flex-col items-center justify-center gap-4 p-10 text-center",children:[e.jsx("div",{className:"text-lg font-semibold",children:t}),e.jsx("p",{className:"max-w-md text-sm text-[color:var(--muted)]",children:s}),r]})}export{c as E};
